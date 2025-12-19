@@ -64,7 +64,7 @@ app.use((err, req, res, next) => {
 
 // Connect to MongoDB and start server
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/hospitalapppointment';
+const MONGO_URI = process.env.MONGO_URI || 'mongodb+srv://gandhirajj2023aiml_db_user:gandhi1234@cluster0.fpevdso.mongodb.net/?appName=Cluster0';
 
 const startServer = async () => {
   try {
