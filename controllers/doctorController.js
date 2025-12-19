@@ -70,7 +70,11 @@ const getDoctor = async (req, res) => {
 // Create new doctor profile
 const createDoctor = async (req, res) => {
   try {
-    // Temporarily comment out authentication for testing
+    // If the request is authenticated, attach the creating user (admin/doctor)
+    if (req.user && req.user.id) {
+      req.body.user = req.user.id;
+    }
+    // Previously authentication checks were commented out for testing
     // req.body.user = req.user.id;
     // const existingDoctor = await Doctor.findOne({ user: req.user.id });
     // if (existingDoctor) {
@@ -98,8 +102,8 @@ const createDoctor = async (req, res) => {
       req.body.timings = ['09:00 AM - 12:00 PM', '02:00 PM - 05:00 PM'];
     }
 
-    // Set fees based on specialization
-    if (req.body.specialization) {
+    // Set fees based on specialization only if fees not explicitly provided
+    if (req.body.specialization && (req.body.fees === undefined || req.body.fees === null)) {
       switch (req.body.specialization.toLowerCase()) {
         case 'general practitioner':
         case 'family medicine':
@@ -124,6 +128,11 @@ const createDoctor = async (req, res) => {
       }
     }
 
+    // Ensure safe defaults for admin-created records
+    req.body.averageRating = req.body.averageRating ?? 0;
+    req.body.numberOfReviews = req.body.numberOfReviews ?? 0;
+    req.body.reviews = req.body.reviews || [];
+
     const doctor = await Doctor.create(req.body);
 
     res.status(201).json({
@@ -131,6 +140,12 @@ const createDoctor = async (req, res) => {
       data: doctor,
     });
   } catch (error) {
+    // Return detailed validation errors if present
+    if (error.name === 'ValidationError') {
+      const details = Object.keys(error.errors).map(key => ({ field: key, message: error.errors[key].message }));
+      return res.status(400).json({ success: false, message: 'Doctor validation failed', details });
+    }
+
     res.status(400).json({
       success: false,
       message: error.message
@@ -157,8 +172,8 @@ const updateDoctor = async (req, res) => {
       });
     }
 
-    // Set fees based on specialization if it's being updated
-    if (req.body.specialization) {
+    // Set fees based on specialization if it's being updated and fees not provided
+    if (req.body.specialization && (req.body.fees === undefined || req.body.fees === null)) {
       switch (req.body.specialization.toLowerCase()) {
         case 'general practitioner':
         case 'family medicine':
@@ -200,63 +215,27 @@ const updateDoctor = async (req, res) => {
   }
 };
 
-// Add doctor review
-const addDoctorReview = async (req, res) => {
+// Reviews removed
+
+// Delete doctor (admin only)
+const deleteDoctor = async (req, res) => {
   try {
-    const { rating, comment } = req.body;
-
     const doctor = await Doctor.findById(req.params.id);
-
     if (!doctor) {
-      return res.status(404).json({
-        success: false,
-        message: `Doctor not found with id of ${req.params.id}`,
-      });
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
-    if (req.user.role !== 'patient') {
-      return res.status(403).json({
-        success: false,
-        message: 'Only patients can review doctors',
-      });
+    // Only admin or the owner doctor can delete
+    if (req.user?.role !== 'admin' && doctor.user?.toString() !== req.user?.id) {
+      return res.status(401).json({ success: false, message: 'Not authorized to delete this doctor' });
     }
 
-    const alreadyReviewed = doctor.reviews.find(
-      (r) => r.user.toString() === req.user.id
-    );
+    await Doctor.findByIdAndDelete(req.params.id);
 
-    if (alreadyReviewed) {
-      return res.status(400).json({
-        success: false,
-        message: 'Doctor already reviewed',
-      });
-    }
-
-    const review = {
-      user: req.user.id,
-      rating: Number(rating),
-      comment,
-    };
-
-    doctor.reviews.push(review);
-    doctor.numberOfReviews = doctor.reviews.length;
-
-    doctor.averageRating =
-      doctor.reviews.reduce((acc, item) => item.rating + acc, 0) /
-      doctor.reviews.length;
-
-    await doctor.save();
-
-    res.status(201).json({
-      success: true,
-      data: doctor,
-    });
+    res.status(200).json({ success: true, message: 'Doctor deleted' });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: 'Server Error',
-      error: error.message,
-    });
+    console.error('Delete doctor error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 };
 
@@ -265,5 +244,5 @@ module.exports = {
   getDoctor,
   createDoctor,
   updateDoctor,
-  addDoctorReview,
+  deleteDoctor,
 };

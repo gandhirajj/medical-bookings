@@ -12,11 +12,20 @@ dotenv.config();
 const app = express();
 
 // Middleware
+// Configure CORS to allow frontend origins (includes localhost:3000 and localhost:3001 for dev)
+const allowedOrigins = (process.env.ALLOWED_ORIGINS && process.env.ALLOWED_ORIGINS.split(',')) ||
+  (process.env.NODE_ENV === 'production' ? [process.env.FRONTEND_URL] : ['http://localhost:3000', 'http://localhost:3001']);
+
 app.use(cors({
-  origin: process.env.NODE_ENV === 'production' 
-    ? process.env.FRONTEND_URL 
-    : 'http://localhost:3000',
-  credentials: true
+  origin: function (origin, callback) {
+    // Allow non-browser requests (e.g., server-to-server, Postman) which have no origin
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      return callback(null, true);
+    }
+    return callback(new Error('CORS policy: Origin not allowed'));
+  },
+  credentials: true,
 }));
 app.use(express.json());
 app.use(morgan('dev'));
@@ -55,7 +64,7 @@ app.use((err, req, res, next) => {
 
 // Connect to MongoDB and start server
 const PORT = process.env.PORT || 5000;
-const MONGO_URI = process.env.MONGO_URI || 'mongodb+srv://gandhirajj2023aiml_db_user:x2tO6OG5gWhyt9vp@cluster0.fpevdso.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0';
+const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/hospitalapppointment';
 
 const startServer = async () => {
   try {

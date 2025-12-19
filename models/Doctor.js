@@ -5,7 +5,7 @@ const DoctorSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true,
+      required: false,
     },
     name: {
       type: String,
@@ -39,7 +39,7 @@ const DoctorSchema = new mongoose.Schema(
     ],
     averageRating: {
       type: Number,
-      min: [1, 'Rating must be at least 1'],
+      min: [0, 'Rating must be at least 0'],
       max: [5, 'Rating cannot be more than 5'],
       default: 0,
     },

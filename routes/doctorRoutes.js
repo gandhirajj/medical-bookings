@@ -4,7 +4,7 @@ const {
   getDoctor,
   createDoctor,
   updateDoctor,
-  addDoctorReview,
+  deleteDoctor,
 } = require('../controllers/doctorController');
 
 const router = express.Router();
@@ -16,6 +16,6 @@ router.get('/:id', getDoctor); // Get single doctor
 // All routes are now public (temporarily)
 router.post('/', createDoctor);
 router.put('/:id', updateDoctor);
-router.post('/:id/reviews', addDoctorReview);
+router.delete('/:id', deleteDoctor);
 
 module.exports = router;
